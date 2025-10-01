@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lönehanteringsapp</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .tab-button.active {
+            border-bottom-color: #3b82f6;
+            color: #3b82f6;
+            font-weight: 600;
+        }
+        #editModal {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+    <!-- Login View -->
+    <div id="login-view" class="min-h-screen flex items-center justify-center">
+        <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
+            <h1 class="text-3xl font-bold text-blue-600 mb-2">LönePilot</h1>
+            <p class="text-gray-600 mb-6">Vänligen logga in för att fortsätta.</p>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="username" class="block text-sm font-medium text-gray-700">Användarnamn</label>
+                    <input type="text" id="username" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-gray-700">Lösenord</label>
+                    <input type="password" id="password" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                 <div id="login-error" class="text-red-500 text-sm mb-4 hidden">Felaktigt användarnamn eller lösenord.</div>
+                <button type="submit" class="w-full bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                    Logga in
+                </button>
+            </form>
+            <div class="mt-4 text-xs text-gray-500 text-center">
+                <p>Testa med: <strong>admin / admin123</strong></p>
+                <p>Eller: <strong>Anna Andersson / user123</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App View -->
+    <div id="app-view" class="hidden">
+        <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+            <header class="bg-white shadow-md rounded-lg p-6 mb-8 flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold text-blue-600">Lönehantering Pro</h1>
+                    <p class="text-gray-600" id="welcome-message"></p>
+                </div>
+                <button onclick="handleLogout()" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600">
+                    Logga ut
+                </button>
+            </header>
+
+            <!-- Tabs -->
+            <div class="mb-8">
+                <div class="border-b border-gray-200">
+                    <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                        <button onclick="changeTab('dataEntry')" class="tab-button active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                            Registrera Arbetspass
+                        </button>
+                        <button id="my-times-tab-button" onclick="changeTab('myTimes')" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                            Mina Tider
+                        </button>
+                        <button id="payslip-tab-button" onclick="changeTab('payslip')" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                            Lönespecifikationer
+                        </button>
+                        <button id="admin-tab-button" onclick="changeTab('admin')" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                            Adminpanel
+                        </button>
+                        <button id="settings-tab-button" onclick="changeTab('settings')" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                            Inställningar
+                        </button>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Data Entry Tab -->
+            <main id="dataEntry" class="tab-content">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="md:col-span-2 bg-white p-8 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-6">Manuell Inmatning</h2>
+                        <form id="work-log-form">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                <div id="employee-name-wrapper">
+                                    <label for="employeeName" class="block text-sm font-medium text-gray-700">Namn</label>
+                                    <input type="text" id="employeeName" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 bg-gray-100" readonly>
+                                </div>
+                                <div>
+                                    <label for="personnummer" class="block text-sm font-medium text-gray-700">Personnummer</label>
+                                    <input type="text" id="personnummer" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 bg-gray-100" readonly>
+                                </div>
+                                <div>
+                                    <label for="workDate" class="block text-sm font-medium text-gray-700">Datum</label>
+                                    <input type="date" id="workDate" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label for="startTime" class="block text-sm font-medium text-gray-700">Starttid</label>
+                                    <input type="time" id="startTime" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label for="endTime" class="block text-sm font-medium text-gray-700">Sluttid</label>
+                                    <input type="time" id="endTime" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                 <div id="hourly-wage-wrapper">
+                                    <label for="hourlyWage" class="block text-sm font-medium text-gray-700">Timlön (kr)</label>
+                                    <input type="number" step="0.01" id="hourlyWage" value="161.40" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label for="breakTime" class="block text-sm font-medium text-gray-700">Rast (minuter)</label>
+                                    <input type="number" id="breakTime" value="30" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                            </div>
+                             <div class="mt-6 flex items-start">
+                                <div class="flex items-center h-5">
+                                    <input id="isRedDay" type="checkbox" class="focus:ring-blue-500 h-4 w-4 text-blue-600 border-gray-300 rounded">
+                                </div>
+                                <div class="ml-3 text-sm">
+                                    <label for="isRedDay" class="font-medium text-gray-700">Är det en röd dag?</label>
+                                </div>
+                            </div>
+                            <div class="mt-8 flex justify-end">
+                                <button type="submit" class="bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                    Spara Arbetspass
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    <div id="file-upload-panel" class="bg-white p-8 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-6">Automatisk Uppladdning</h2>
+                        <p class="text-gray-600 mb-4">Ladda upp ett arbetsschema (Excel, CSV) för automatisk tolkning.</p>
+                        <input type="file" id="schedule-file" accept=".xlsx, .csv, .pdf" class="hidden">
+                        <button onclick="document.getElementById('schedule-file').click()" class="w-full bg-green-500 text-white font-bold py-3 px-6 rounded-lg hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
+                            Bifoga Arbetsschema
+                        </button>
+                         <div id="file-upload-status" class="mt-4 text-sm text-gray-500"></div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- My Times Tab -->
+            <div id="myTimes" class="tab-content hidden">
+                <div class="bg-white p-8 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold mb-6">Mina Registrerade Tider</h2>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Datum</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tid</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rast (min)</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timmar</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Åtgärd</th>
+                                </tr>
+                            </thead>
+                            <tbody id="my-times-table-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Employee's time logs will be injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payslip Tab -->
+            <div id="payslip" class="tab-content hidden">
+                <div class="bg-white p-8 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold mb-6">Generera Lönespecifikation</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div>
+                             <label for="payslipEmployee" class="block text-sm font-medium text-gray-700">Välj anställd</label>
+                             <select id="payslipEmployee" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500"></select>
+                        </div>
+                        <div>
+                             <label for="payslipPeriod" class="block text-sm font-medium text-gray-700">Välj period</label>
+                             <select id="payslipPeriod" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500"></select>
+                        </div>
+                        <div class="self-end">
+                             <button onclick="generatePayslip()" class="w-full bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700">
+                                Visa Specifikation
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="payslip-output" class="hidden">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-xl font-bold">Lönespecifikation</h3>
+                            <button onclick="printPayslip()" class="bg-gray-700 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-800">
+                                Skriv ut som PDF
+                            </button>
+                        </div>
+                        <div id="payslip-container" class="border rounded-lg p-6">
+                            <!-- Payslip content will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Panel Tab -->
+            <div id="admin" class="tab-content hidden">
+                 <div class="space-y-8">
+                    <div class="bg-white p-8 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-6">Adminöversikt</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                            <div>
+                                <label for="adminPeriod" class="block text-sm font-medium text-gray-700">Filtrera period</label>
+                                <select id="adminPeriod" onchange="updateAdminDashboard()" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500"></select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" id="admin-stats">
+                            <!-- Stats will be injected here -->
+                        </div>
+                        <h3 class="text-xl font-bold mb-4">Summering per anställd</h3>
+                        <div class="overflow-x-auto mb-8">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Anställd</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Personnummer</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Arbetade Timmar</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bruttolön</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nettolön</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-summary-table-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Admin summary data will be injected here -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <h3 class="text-xl font-bold mb-4">Justerbara Arbetspass</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Anställd</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Datum</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timmar</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bruttolön</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Åtgärd</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-details-table-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Admin details data will be injected here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-8 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-6">Hantera Anställda</h2>
+                        <form id="add-employee-form" class="mb-8 p-6 border rounded-lg">
+                             <h3 class="text-lg font-medium mb-4">Lägg till ny anställd</h3>
+                             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div>
+                                    <label for="newEmployeeName" class="block text-sm font-medium text-gray-700">Namn</label>
+                                    <input type="text" id="newEmployeeName" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3">
+                                </div>
+                                <div>
+                                    <label for="newEmployeePersonnummer" class="block text-sm font-medium text-gray-700">Personnummer</label>
+                                    <input type="text" id="newEmployeePersonnummer" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3">
+                                </div>
+                                <div>
+                                    <label for="newEmployeeHourlyWage" class="block text-sm font-medium text-gray-700">Timlön</label>
+                                    <input type="number" step="0.01" id="newEmployeeHourlyWage" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3">
+                                </div>
+                                 <div>
+                                    <label for="newEmployeePassword" class="block text-sm font-medium text-gray-700">Lösenord</label>
+                                    <input type="text" id="newEmployeePassword" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3">
+                                </div>
+                             </div>
+                             <div class="mt-4 text-right">
+                                 <button type="submit" class="bg-green-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-green-700">Lägg till</button>
+                             </div>
+                        </form>
+
+                        <h3 class="text-lg font-medium mb-4">Befintliga anställda</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Namn</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Personnummer</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timlön</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="employee-list-table-body" class="bg-white divide-y divide-gray-200">
+                                    <!-- Employee list will be injected here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div id="settings" class="tab-content hidden">
+                <div class="bg-white p-8 rounded-lg shadow-md max-w-2xl mx-auto">
+                    <h2 class="text-2xl font-bold mb-6">Inställningar för Lönesatser</h2>
+                    <form id="settings-form">
+                        <div class="space-y-6">
+                            <div>
+                                <label for="settingObEnkel" class="block text-sm font-medium text-gray-700">OB Enkel (kr/timme)</label>
+                                <input type="number" id="settingObEnkel" step="0.01" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="settingObKval" class="block text-sm font-medium text-gray-700">OB Kvalificerad (kr/timme)</label>
+                                <input type="number" id="settingObKval" step="0.01" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="settingSemester" class="block text-sm font-medium text-gray-700">Semesterersättning (%)</label>
+                                <input type="number" id="settingSemester" step="1" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="settingSkatt" class="block text-sm font-medium text-gray-700">Preliminärskatt (%)</label>
+                                <input type="number" id="settingSkatt" step="1" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        </div>
+                        <div class="mt-8 flex justify-end">
+                            <button type="submit" class="bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                Spara Inställningar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Toast Notification -->
+            <div id="toast" class="fixed bottom-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg hidden transition-opacity duration-300">
+                Arbetspass sparat!
+            </div>
+        </div>
+
+        <!-- Edit Modal -->
+        <div id="editModal" class="fixed inset-0 flex items-center justify-center hidden z-50">
+            <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-lg">
+                <h2 class="text-2xl font-bold mb-6">Redigera Arbetspass</h2>
+                <form id="edit-form">
+                    <input type="hidden" id="editLogId">
+                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div>
+                            <label for="editEmployeeName" class="block text-sm font-medium text-gray-700">Namn</label>
+                            <input type="text" id="editEmployeeName" class="mt-1 block w-full bg-gray-100 border border-gray-300 rounded-md shadow-sm py-2 px-3" readonly>
+                        </div>
+                        <div>
+                            <label for="editWorkDate" class="block text-sm font-medium text-gray-700">Datum</label>
+                            <input type="date" id="editWorkDate" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label for="editStartTime" class="block text-sm font-medium text-gray-700">Starttid</label>
+                            <input type="time" id="editStartTime" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label for="editEndTime" class="block text-sm font-medium text-gray-700">Sluttid</label>
+                            <input type="time" id="editEndTime" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                         <div id="edit-hourly-wage-wrapper">
+                            <label for="editHourlyWage" class="block text-sm font-medium text-gray-700">Timlön (kr)</label>
+                            <input type="number" step="0.01" id="editHourlyWage" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label for="editBreakTime" class="block text-sm font-medium text-gray-700">Rast (minuter)</label>
+                            <input type="number" id="editBreakTime" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                    </div>
+                     <div class="mt-6 flex items-start">
+                        <div class="flex items-center h-5">
+                            <input id="editIsRedDay" type="checkbox" class="focus:ring-blue-500 h-4 w-4 text-blue-600 border-gray-300 rounded">
+                        </div>
+                        <div class="ml-3 text-sm">
+                            <label for="editIsRedDay" class="font-medium text-gray-700">Är det en röd dag?</label>
+                        </div>
+                    </div>
+                    <div class="mt-8 flex justify-end space-x-4">
+                         <button type="button" onclick="closeEditModal()" class="bg-gray-200 text-gray-800 font-bold py-2 px-6 rounded-lg hover:bg-gray-300">
+                            Avbryt
+                        </button>
+                        <button type="submit" class="bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                            Spara Ändringar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- CONFIGURATION & CONSTANTS ---
+        let users = {};
+
+        // --- STATE MANAGEMENT ---
+        let database = [];
+        let currentUser = null;
+        let settings = {
+            obEnkelRate: 30.50,
+            obKvalRate: 50.99,
+            semesterRate: 13,
+            skattRate: 20 // Updated default tax rate
+        };
+
+        // --- DOM ELEMENTS ---
+        const loginView = document.getElementById('login-view');
+        const appView = document.getElementById('app-view');
+        const loginForm = document.getElementById('login-form');
+        const workLogForm = document.getElementById('work-log-form');
+        const editForm = document.getElementById('edit-form');
+        const settingsForm = document.getElementById('settings-form');
+        const addEmployeeForm = document.getElementById('add-employee-form');
+        const toast = document.getElementById('toast');
+        const loginError = document.getElementById('login-error');
+
+        // --- EVENT LISTENERS ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeUsers();
+            initializeDatabase();
+            initializeSettings();
+            const loggedInUser = JSON.parse(sessionStorage.getItem('currentUser'));
+            if(loggedInUser) {
+                currentUser = loggedInUser;
+                showAppView();
+            } else {
+                showLoginView();
+            }
+        });
+
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const user = users[username];
+            if (user && user.pass === password) {
+                currentUser = { name: username, role: user.role };
+                sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+                showAppView();
+                loginError.classList.add('hidden');
+            } else {
+                loginError.classList.remove('hidden');
+            }
+        });
+
+        workLogForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            let employeeNameValue;
+            let hourlyWageValue;
+            if (currentUser.role === 'admin') {
+                const select = document.getElementById('employeeNameSelect');
+                if (!select || !select.value) {
+                    showToast('Vänligen välj en anställd.', true);
+                    return;
+                }
+                employeeNameValue = select.value;
+                hourlyWageValue = users[employeeNameValue]?.hourlyWage || 161.40;
+            } else {
+                employeeNameValue = currentUser.name;
+                hourlyWageValue = users[currentUser.name]?.hourlyWage || 161.40;
+            }
+            const workLog = {
+                id: Date.now(),
+                name: employeeNameValue.trim(),
+                date: document.getElementById('workDate').value,
+                startTime: document.getElementById('startTime').value,
+                endTime: document.getElementById('endTime').value,
+                breakMinutes: parseInt(document.getElementById('breakTime').value) || 0,
+                isRedDay: document.getElementById('isRedDay').checked,
+                hourlyWage: hourlyWageValue,
+            };
+
+            // Prevent duplicate entries for the same day
+            const isDuplicate = database.some(log =>
+                log.name === workLog.name &&
+                log.date === workLog.date
+            );
+
+            if (isDuplicate) {
+                showToast('Det finns redan ett pass för denna dag. Redigera det befintliga.', true);
+                return;
+            }
+
+            const calculations = calculateSalary(workLog);
+            const entry = { ...workLog, ...calculations };
+            database.push(entry);
+            saveToLocalStorage();
+            workLogForm.reset();
+            if (currentUser.role === 'employee') {
+                document.getElementById('employeeName').value = currentUser.name;
+                document.getElementById('personnummer').value = users[currentUser.name]?.personnummer || '';
+            } else {
+                document.getElementById('employeeNameSelect').value = '';
+                document.getElementById('personnummer').value = '';
+            }
+            showToast('Arbetspass sparat!');
+            
+            if (currentUser.role === 'admin') {
+                updateAdminDashboard();
+                populateDropdowns();
+            } else {
+                updateMyTimesDashboard();
+                changeTab('myTimes'); // Switch to "My Times" tab for employee
+            }
+        });
+
+        editForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const logId = parseInt(document.getElementById('editLogId').value);
+            const logIndex = database.findIndex(log => log.id === logId);
+            if (logIndex === -1) {
+                showToast('Fel: Kunde inte hitta arbetspass.', true);
+                return;
+            }
+            const originalLog = database[logIndex];
+
+            const newDate = document.getElementById('editWorkDate').value;
+            // Check for duplicates if the date is changed
+            if (newDate !== originalLog.date) {
+                const isDuplicate = database.some(log =>
+                    log.id !== logId && // Exclude the current log from the check
+                    log.name === originalLog.name &&
+                    log.date === newDate
+                );
+                if (isDuplicate) {
+                    showToast('Det finns redan ett pass registrerat på det nya datumet.', true);
+                    return;
+                }
+            }
+            
+            const updatedLogData = {
+                id: logId,
+                name: document.getElementById('editEmployeeName').value,
+                date: newDate,
+                startTime: document.getElementById('editStartTime').value,
+                endTime: document.getElementById('editEndTime').value,
+                breakMinutes: parseInt(document.getElementById('editBreakTime').value) || 0,
+                isRedDay: document.getElementById('editIsRedDay').checked,
+                 // Correctly handle wage based on role
+                hourlyWage: (currentUser.role === 'admin')
+                    ? parseFloat(document.getElementById('editHourlyWage').value)
+                    : originalLog.hourlyWage, // Preserve historical wage for employee
+            };
+            const calculations = calculateSalary(updatedLogData);
+            database[logIndex] = { ...updatedLogData, ...calculations };
+            saveToLocalStorage();
+            closeEditModal();
+            if (currentUser.role === 'admin') {
+                updateAdminDashboard();
+            } else {
+                updateMyTimesDashboard();
+            }
+            showToast('Arbetspass uppdaterat!');
+        });
+
+        settingsForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            settings.obEnkelRate = parseFloat(document.getElementById('settingObEnkel').value);
+            settings.obKvalRate = parseFloat(document.getElementById('settingObKval').value);
+            settings.semesterRate = parseFloat(document.getElementById('settingSemester').value);
+            settings.skattRate = parseFloat(document.getElementById('settingSkatt').value);
+            saveSettingsToLocalStorage();
+            showToast('Inställningar sparade!');
+        });
+        
+        addEmployeeForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('newEmployeeName').value.trim();
+            const personnummer = document.getElementById('newEmployeePersonnummer').value;
+            const hourlyWage = parseFloat(document.getElementById('newEmployeeHourlyWage').value);
+            const password = document.getElementById('newEmployeePassword').value;
+
+            if (users[name]) {
+                showToast(`Användare med namnet "${name}" finns redan.`, true);
+                return;
+            }
+            if (!name || !personnummer || !hourlyWage || !password) {
+                 showToast('Alla fält är obligatoriska.', true);
+                 return;
+            }
+
+            users[name] = {
+                pass: password,
+                role: 'employee',
+                personnummer: personnummer,
+                hourlyWage: hourlyWage
+            };
+
+            saveUsersToLocalStorage();
+            updateEmployeeListTable();
+            populateDropdowns();
+            addEmployeeForm.reset();
+            showToast(`Anställd "${name}" har lagts till.`);
+        });
+
+        function initializeDatabase() {
+            database = JSON.parse(localStorage.getItem('workLogs')) || [];
+        }
+
+        function initializeSettings() {
+            const savedSettings = JSON.parse(localStorage.getItem('payrollSettings'));
+            if (savedSettings) {
+                settings = savedSettings;
+            }
+            populateSettingsForm();
+        }
+        
+        function initializeUsers() {
+            const savedUsers = JSON.parse(localStorage.getItem('payrollUsers'));
+            if (savedUsers && Object.keys(savedUsers).length > 0) {
+                users = savedUsers;
+            } else {
+                // Default users if none in local storage
+                users = {
+                    'admin': { pass: 'admin123', role: 'admin' },
+                    'Anna Andersson': { pass: 'user123', role: 'employee', personnummer: '19900101-1234', hourlyWage: 161.40 },
+                    'Erik Eriksson': { pass: 'user123', role: 'employee', personnummer: '19850505-5678', hourlyWage: 161.40 }
+                };
+                saveUsersToLocalStorage();
+            }
+        }
+
+        function populateSettingsForm() {
+            document.getElementById('settingObEnkel').value = settings.obEnkelRate;
+            document.getElementById('settingObKval').value = settings.obKvalRate;
+            document.getElementById('settingSemester').value = settings.semesterRate;
+            document.getElementById('settingSkatt').value = settings.skattRate;
+        }
+
+        // --- AUTH & VIEW MANAGEMENT ---
+        function showLoginView() {
+            appView.classList.add('hidden');
+            loginView.classList.remove('hidden');
+        }
+
+        function showAppView() {
+            loginView.classList.add('hidden');
+            appView.classList.remove('hidden');
+            setupUIForRole();
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            sessionStorage.removeItem('currentUser');
+            loginForm.reset();
+            showLoginView();
+        }
+
+        function setupUIForRole() {
+            document.getElementById('welcome-message').textContent = `Välkommen, ${currentUser.name}!`;
+            changeTab('dataEntry');
+            const nameWrapper = document.getElementById('employee-name-wrapper');
+            const personnummerInput = document.getElementById('personnummer');
+            const hourlyWageWrapper = document.getElementById('hourly-wage-wrapper');
+            const payslipTabButton = document.getElementById('payslip-tab-button');
+            const adminTabButton = document.getElementById('admin-tab-button');
+            const myTimesTabButton = document.getElementById('my-times-tab-button');
+            const settingsTabButton = document.getElementById('settings-tab-button');
+
+            if (currentUser.role === 'admin') {
+                adminTabButton.style.display = 'flex';
+                payslipTabButton.style.display = 'flex';
+                settingsTabButton.style.display = 'flex';
+                myTimesTabButton.style.display = 'none';
+                hourlyWageWrapper.style.display = 'block';
+                document.getElementById('file-upload-panel').style.display = 'block';
+                document.getElementById('payslipEmployee').disabled = false;
+                
+                personnummerInput.value = '';
+                document.getElementById('employeeNameSelect')?.addEventListener('change', (e) => {
+                    const selectedName = e.target.value;
+                    const selectedUser = users[selectedName];
+                    personnummerInput.value = selectedName ? (selectedUser?.personnummer || '') : '';
+                    document.getElementById('hourlyWage').value = selectedName ? (selectedUser?.hourlyWage || 161.40) : 161.40;
+                });
+                updateAdminDashboard();
+                updateEmployeeListTable();
+                populateSettingsForm();
+            } else { // Employee
+                adminTabButton.style.display = 'none';
+                payslipTabButton.style.display = 'none';
+                settingsTabButton.style.display = 'none';
+                myTimesTabButton.style.display = 'flex';
+                hourlyWageWrapper.style.display = 'none';
+                document.getElementById('file-upload-panel').style.display = 'none';
+                
+                document.getElementById('employeeName').value = currentUser.name;
+                personnummerInput.value = users[currentUser.name]?.personnummer || '';
+                updateMyTimesDashboard();
+            }
+            populateDropdowns();
+        }
+
+        // --- CORE CALCULATION LOGIC ---
+        function getSwedishRedDays(year) {
+            // Simplified list, can be expanded
+            return [`${year}-01-01`, `${year}-01-06`, `${year}-05-01`, `${year}-06-06`, `${year}-12-25`, `${year}-12-26`];
+        }
+
+        function calculateSalary(log) {
+            const start = new Date(`${log.date}T${log.startTime}`);
+            let end = new Date(`${log.date}T${log.endTime}`);
+            if (end < start) {
+                end.setDate(end.getDate() + 1);
+            }
+            const totalMinutes = (end - start) / (1000 * 60);
+            const workedMinutes = totalMinutes - log.breakMinutes;
+            const workedHours = workedMinutes / 60;
+
+            const dayOfWeek = start.getDay(); // 0 is Sunday
+            const isSunday = dayOfWeek === 0;
+            const redDays = getSwedishRedDays(start.getFullYear());
+            const isDateRedDay = redDays.includes(log.date);
+            const isKvalObDay = log.isRedDay || isDateRedDay || isSunday;
+
+            let obEnkelMinutes = 0;
+            let obKvalMinutes = 0;
+
+            if (isKvalObDay) {
+                obKvalMinutes = workedMinutes;
+            } else {
+                let current = new Date(start);
+                let countedWorkedMinutes = 0;
+                for (let i = 0; i < totalMinutes; i++) {
+                    if (countedWorkedMinutes < workedMinutes) {
+                        const hour = current.getHours();
+                        // OB Enkel between 18:00 and 06:00
+                        if (hour >= 18 || hour < 6) {
+                            obEnkelMinutes++;
+                        }
+                        countedWorkedMinutes++;
+                    }
+                    current.setMinutes(current.getMinutes() + 1);
+                }
+            }
+            const obEnkelHours = obEnkelMinutes / 60;
+            const obKvalHours = obKvalMinutes / 60;
+            const timlonTotal = workedHours * (log.hourlyWage || 161.40);
+            const obEnkelTotal = obEnkelHours * settings.obEnkelRate;
+            const obKvalTotal = obKvalHours * settings.obKvalRate;
+            const grundlonForSemester = timlonTotal + obEnkelTotal + obKvalTotal;
+            const semesterErsattning = grundlonForSemester * (settings.semesterRate / 100);
+            const bruttoLon = grundlonForSemester + semesterErsattning;
+            const skatt = bruttoLon * (settings.skattRate / 100);
+            const nettoLon = bruttoLon - skatt;
+            return { workedHours, timlonTotal, obEnkelHours, obEnkelTotal, obKvalHours, obKvalTotal, semesterErsattning, bruttoLon, skatt, nettoLon };
+        }
+
+
+        // --- UI FUNCTIONS ---
+        function changeTab(tabName) {
+            if (currentUser.role !== 'admin' && (tabName === 'admin' || tabName === 'payslip' || tabName === 'settings')) return;
+            if (currentUser.role === 'employee' && (tabName === 'admin' || tabName === 'payslip' || tabName === 'settings')) return;
+
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+            document.getElementById(tabName).classList.remove('hidden');
+            document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active'));
+            document.querySelector(`button[onclick="changeTab('${tabName}')"]`).classList.add('active');
+        }
+        
+        function populateDropdowns() {
+            const employees = Object.keys(users).filter(u => users[u].role === 'employee');
+            const periods = [...new Set(database.map(item => item.date.substring(0, 7)))].sort().reverse();
+            
+            const payslipEmployeeSelect = document.getElementById('payslipEmployee');
+            if (payslipEmployeeSelect) {
+                const currentVal = payslipEmployeeSelect.value;
+                payslipEmployeeSelect.innerHTML = employees.map(e => `<option value="${e}">${e}</option>`).join('');
+                if (employees.includes(currentVal)) payslipEmployeeSelect.value = currentVal;
+            }
+
+            const payslipPeriodSelect = document.getElementById('payslipPeriod');
+            if (payslipPeriodSelect) {
+                payslipPeriodSelect.innerHTML = periods.map(p => `<option value="${p}">${p}</option>`).join('');
+            }
+            
+            const adminPeriodSelect = document.getElementById('adminPeriod');
+            if(adminPeriodSelect) adminPeriodSelect.innerHTML = `<option value="all">Alla Perioder</option>` + periods.map(p => `<option value="${p}">${p}</option>`).join('');
+            
+            const employeeNameSelectWrapper = document.getElementById('employee-name-wrapper');
+            if (currentUser.role === 'admin') {
+                employeeNameSelectWrapper.innerHTML = `
+                    <label for="employeeNameSelect" class="block text-sm font-medium text-gray-700">Namn</label>
+                    <select id="employeeNameSelect" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">Välj anställd...</option>
+                        ${employees.map(e => `<option value="${e}">${e}</option>`).join('')}
+                    </select>
+                `;
+                 document.getElementById('employeeNameSelect')?.addEventListener('change', (e) => {
+                    const selectedName = e.target.value;
+                    const selectedUser = users[selectedName];
+                    document.getElementById('personnummer').value = selectedName ? (selectedUser?.personnummer || '') : '';
+                    document.getElementById('hourlyWage').value = selectedName ? (selectedUser?.hourlyWage || 161.40) : 161.40;
+                });
+            }
+        }
+        
+        function showToast(message, isError = false) {
+            toast.textContent = message;
+            toast.className = `fixed bottom-5 right-5 text-white py-2 px-4 rounded-lg shadow-lg transition-opacity duration-300 ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        function generatePayslip() {
+            const employeeName = document.getElementById('payslipEmployee').value;
+            const period = document.getElementById('payslipPeriod').value;
+            if (!employeeName || !period) { alert('Vänligen välj anställd och period.'); return; }
+            const employeeData = database.filter(log => log.name === employeeName && log.date.startsWith(period));
+            if (employeeData.length === 0) { 
+                document.getElementById('payslip-output').classList.add('hidden');
+                alert('Inga data hittades för vald anställd och period.'); 
+                return; 
+            }
+            const totals = employeeData.reduce((acc, log) => {
+                acc.timlonTotal += log.timlonTotal; acc.obEnkelTotal += log.obEnkelTotal; acc.obKvalTotal += log.obKvalTotal; acc.semesterErsattning += log.semesterErsattning; acc.bruttoLon += log.bruttoLon; acc.skatt += log.skatt; acc.nettoLon += log.nettoLon; acc.workedHours += log.workedHours;
+                return acc;
+            }, { timlonTotal: 0, obEnkelTotal: 0, obKvalTotal: 0, semesterErsattning: 0, bruttoLon: 0, skatt: 0, nettoLon: 0, workedHours: 0 });
+            const personnummer = users[employeeName]?.personnummer || 'Ej angivet';
+            const container = document.getElementById('payslip-container');
+            container.innerHTML = `<div class="grid grid-cols-2 gap-4 mb-6 text-sm"><div><p><strong>Anställd:</strong> ${employeeName}</p><p><strong>Personnummer:</strong> ${personnummer}</p><p><strong>Period:</strong> ${period}</p></div><div class="text-right"><p><strong>Företag AB</strong></p><p>Exempelgatan 1, 123 45 Stockholm</p></div></div><div class="overflow-x-auto mb-6"><table class="min-w-full text-sm"><thead class="bg-gray-100"><tr><th class="text-left font-semibold p-2">Datum</th><th class="text-left font-semibold p-2">Tid</th><th class="text-right font-semibold p-2">Timmar</th><th class="text-right font-semibold p-2">Timlön</th><th class="text-right font-semibold p-2">OB Enkel</th><th class="text-right font-semibold p-2">OB Kval.</th></tr></thead><tbody>${employeeData.map(log => `<tr class="border-b"><td class="p-2">${log.date}</td><td class="p-2">${log.startTime}-${log.endTime}</td><td class="p-2 text-right">${log.workedHours.toFixed(2)}</td><td class="p-2 text-right">${log.timlonTotal.toFixed(2)}</td><td class="p-2 text-right">${log.obEnkelTotal.toFixed(2)}</td><td class="p-2 text-right">${log.obKvalTotal.toFixed(2)}</td></tr>`).join('')}</tbody></table></div><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div><h4 class="font-bold mb-2">Lönesammanställning</h4><div class="space-y-1 text-sm"><div class="flex justify-between"><p>Timlön:</p> <p>${totals.timlonTotal.toFixed(2)} kr</p></div><div class="flex justify-between"><p>OB Enkel:</p> <p>${totals.obEnkelTotal.toFixed(2)} kr</p></div><div class="flex justify-between"><p>OB Kvalificerad:</p> <p>${totals.obKvalTotal.toFixed(2)} kr</p></div><div class="flex justify-between border-b pb-1"><p>Semesterersättning (${settings.semesterRate}%):</p> <p>${totals.semesterErsattning.toFixed(2)} kr</p></div><div class="flex justify-between font-bold mt-1"><p>Bruttolön:</p> <p>${totals.bruttoLon.toFixed(2)} kr</p></div></div></div><div class="bg-gray-50 p-4 rounded-lg"><h4 class="font-bold mb-2">Utbetalning</h4><div class="space-y-1 text-sm"><div class="flex justify-between"><p>Bruttolön:</p> <p>${totals.bruttoLon.toFixed(2)} kr</p></div><div class="flex justify-between border-b pb-1"><p>Preliminärskatt (${settings.skattRate}%):</p> <p>-${totals.skatt.toFixed(2)} kr</p></div><div class="flex justify-between font-bold text-lg mt-2"><p>Att utbetala:</p> <p>${totals.nettoLon.toFixed(2)} kr</p></div></div></div></div>`;
+            document.getElementById('payslip-output').classList.remove('hidden');
+        }
+        
+        function printPayslip() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const employeeName = document.getElementById('payslipEmployee').value;
+            const period = document.getElementById('payslipPeriod').value;
+            const employeeData = database.filter(log => log.name === employeeName && log.date.startsWith(period));
+            const personnummer = users[employeeName]?.personnummer || 'Ej angivet';
+            doc.setFontSize(18);
+            doc.text('Lönespecifikation', 14, 22);
+            doc.setFontSize(11);
+            doc.text(`Anställd: ${employeeName}`, 14, 32);
+            doc.text(`Personnummer: ${personnummer}`, 14, 38);
+            doc.text(`Period: ${period}`, 14, 44);
+            const tableColumn = ["Datum", "Arbetstid", "Timmar", "Timlön", "OB Enkel", "OB Kval."];
+            const tableRows = [];
+            employeeData.forEach(log => {
+                tableRows.push([log.date, `${log.startTime}-${log.endTime}`, log.workedHours.toFixed(2), log.timlonTotal.toFixed(2), log.obEnkelTotal.toFixed(2), log.obKvalTotal.toFixed(2)]);
+            });
+            doc.autoTable({
+                head: [tableColumn],
+                body: tableRows,
+                startY: 50,
+            });
+            const finalY = doc.autoTable.previous.finalY || 70;
+            const totals = employeeData.reduce((acc, log) => { acc.bruttoLon += log.bruttoLon; acc.skatt += log.skatt; acc.nettoLon += log.nettoLon; return acc; }, { bruttoLon: 0, skatt: 0, nettoLon: 0 });
+            doc.setFontSize(12);
+            doc.text(`Bruttolön: ${totals.bruttoLon.toFixed(2)} kr`, 14, finalY + 10);
+            doc.text(`Preliminärskatt: -${totals.skatt.toFixed(2)} kr`, 14, finalY + 16);
+            doc.setFont(undefined, 'bold');
+            doc.text(`Att utbetala: ${totals.nettoLon.toFixed(2)} kr`, 14, finalY + 24);
+            doc.output('dataurlnewwindow');
+        }
+
+        function updateAdminDashboard() {
+            const period = document.getElementById('adminPeriod').value;
+            const filteredData = period === 'all' ? database : database.filter(log => log.date.startsWith(period));
+            const totalLon = filteredData.reduce((sum, log) => sum + log.bruttoLon, 0);
+            const totalTimmar = filteredData.reduce((sum, log) => sum + log.workedHours, 0);
+            document.getElementById('admin-stats').innerHTML = `<div class="bg-blue-100 p-4 rounded-lg"><p class="text-sm text-blue-800">Total Lönekostnad</p><p class="text-2xl font-bold">${totalLon.toFixed(2)} kr</p></div><div class="bg-green-100 p-4 rounded-lg"><p class="text-sm text-green-800">Totalt Antal Timmar</p><p class="text-2xl font-bold">${totalTimmar.toFixed(2)}</p></div>`;
+            const employeeSummary = {};
+            filteredData.forEach(log => {
+                if (!employeeSummary[log.name]) employeeSummary[log.name] = { name: log.name, workedHours: 0, bruttoLon: 0, nettoLon: 0 };
+                const summary = employeeSummary[log.name];
+                summary.workedHours += log.workedHours; summary.bruttoLon += log.bruttoLon; summary.nettoLon += log.nettoLon;
+            });
+            document.getElementById('admin-summary-table-body').innerHTML = Object.values(employeeSummary).map(emp => {
+                const personnummer = users[emp.name]?.personnummer || 'Ej angivet';
+                return `<tr>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium">${emp.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${personnummer}</td>
+                    <td class="px-6 py-4">${emp.workedHours.toFixed(2)}</td>
+                    <td class="px-6 py-4">${emp.bruttoLon.toFixed(2)} kr</td>
+                    <td class="px-6 py-4 font-semibold">${emp.nettoLon.toFixed(2)} kr</td>
+                </tr>`;
+            }).join('');
+            document.getElementById('admin-details-table-body').innerHTML = filteredData.map(log => `<tr><td class="px-4 py-4">${log.name}</td><td class="px-4 py-4">${log.date}</td><td class="px-4 py-4">${log.workedHours.toFixed(2)}</td><td class="px-4 py-4">${log.bruttoLon.toFixed(2)} kr</td><td class="px-4 py-4"><button onclick="openEditModal(${log.id})" class="text-blue-600 hover:text-blue-800 font-medium">Redigera</button></td></tr>`).join('');
+        }
+        
+        function updateMyTimesDashboard() {
+            if (currentUser.role !== 'employee') return;
+            const myTimesTableBody = document.getElementById('my-times-table-body');
+            const employeeLogs = database.filter(log => log.name === currentUser.name).sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (employeeLogs.length === 0) {
+                myTimesTableBody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-gray-500">Du har inga registrerade arbetspass.</td></tr>`;
+                return;
+            }
+            myTimesTableBody.innerHTML = employeeLogs.map(log => `
+                <tr>
+                    <td class="px-4 py-4">${log.date}</td>
+                    <td class="px-4 py-4">${log.startTime} - ${log.endTime}</td>
+                    <td class="px-4 py-4">${log.breakMinutes}</td>
+                    <td class="px-4 py-4">${log.workedHours.toFixed(2)}</td>
+                    <td class="px-4 py-4">
+                        <button onclick="openEditModal(${log.id})" class="text-blue-600 hover:text-blue-800 font-medium">Redigera</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function updateEmployeeListTable() {
+            const employeeListBody = document.getElementById('employee-list-table-body');
+            employeeListBody.innerHTML = Object.keys(users)
+                .filter(name => users[name].role === 'employee')
+                .map(name => {
+                    const user = users[name];
+                    return `<tr>
+                        <td class="px-6 py-4 whitespace-nowrap">${name}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${user.personnummer}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${user.hourlyWage.toFixed(2)} kr</td>
+                    </tr>`;
+                }).join('');
+        }
+
+        function openEditModal(logId) {
+            const log = database.find(l => l.id === logId);
+            if (!log) return;
+            document.getElementById('editLogId').value = log.id;
+            document.getElementById('editEmployeeName').value = log.name;
+            document.getElementById('editWorkDate').value = log.date;
+            document.getElementById('editStartTime').value = log.startTime;
+            document.getElementById('editEndTime').value = log.endTime;
+            document.getElementById('editBreakTime').value = log.breakMinutes;
+            document.getElementById('editIsRedDay').checked = log.isRedDay;
+            
+            const editHourlyWageWrapper = document.getElementById('edit-hourly-wage-wrapper');
+            const editHourlyWageInput = document.getElementById('editHourlyWage');
+
+            if (currentUser.role === 'employee') {
+                editHourlyWageWrapper.style.display = 'none';
+            } else {
+                editHourlyWageWrapper.style.display = 'block';
+                editHourlyWageInput.value = log.hourlyWage;
+            }
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+        }
+
+        // --- LOCAL STORAGE ---
+        function saveToLocalStorage() {
+            localStorage.setItem('workLogs', JSON.stringify(database));
+        }
+
+        function saveSettingsToLocalStorage() {
+            localStorage.setItem('payrollSettings', JSON.stringify(settings));
+        }
+
+        function saveUsersToLocalStorage() {
+            localStorage.setItem('payrollUsers', JSON.stringify(users));
+        }
+
+    </script>
+</body>
+</html>
+
